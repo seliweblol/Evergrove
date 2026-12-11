@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Evergrove — A little world of your own</title>
+<style>
+:root{--ink:#263b35;--cream:#fff8e9;--green:#47765b;--line:#d9dfc9}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bc9c0;color:var(--ink);font-family:ui-rounded,"Trebuchet MS",system-ui,sans-serif}
+#world{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.panel{background:rgba(255,248,233,.96);border:2px solid var(--line);border-radius:16px;box-shadow:0 7px 22px #28483b25}
+#topbar{position:fixed;z-index:3;top:9px;left:9px;right:9px;display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;font-size:12px}
+#brand{font-weight:900;color:#315d46}#stats{display:flex;gap:9px;flex-wrap:wrap;justify-content:center}
+#topbar button,.tab,.action{border:1px solid #cbd7c5;background:#fffdf6;color:#315d46;border-radius:10px;padding:7px 10px;font:inherit;font-weight:700;cursor:pointer}
+#toolbar{position:fixed;z-index:3;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:5px;padding:7px;max-width:97vw;overflow-x:auto}
+#toolbar button{min-width:48px;border:1px solid #cbd7c5;background:#fffdf6;color:#315d46;border-radius:11px;padding:8px 7px;font:inherit;font-size:11px;font-weight:800}
+#toolbar button.active,.tab.active{background:#dcebd9;border:2px solid #47765b}
+#help{position:fixed;right:10px;top:62px;z-index:2;padding:8px 10px;font-size:11px;line-height:1.45;max-width:150px}
+#toast{position:fixed;z-index:12;top:72px;left:50%;transform:translateX(-50%);background:#263b35ed;color:white;padding:10px 14px;border-radius:12px;display:none;text-align:center;font-size:13px;max-width:90vw}
+#modal{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:12px;background:#274c407a}
+.dialog{width:min(620px,100%);max-height:92vh;overflow:auto;padding:19px;background:var(--cream);border:3px solid #e4e2c9;border-radius:22px;box-shadow:0 18px 55px #142c2466}
+h1{margin:0;color:#315d46;font-size:clamp(30px,7vw,44px)}h2{margin:0 0 9px;color:#315d46;font-size:21px}p{line-height:1.45;margin:8px 0 13px}.muted{font-size:12px;color:#65796c}
+.field{margin:9px 0}label{display:block;font-weight:800;font-size:12px;margin-bottom:5px}input,select{width:100%;padding:10px;border:1px solid #cbd7c5;border-radius:10px;background:white;color:var(--ink);font:inherit}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:7px}.choice{border:2px solid #d9dfc9;background:#fffdf6;border-radius:12px;padding:9px 6px;cursor:pointer;text-align:center;font:inherit;color:var(--ink)}.choice.selected{border-color:#47765b;background:#e7f1e4}
+.primary{width:100%;padding:12px;border:0;border-radius:12px;background:#47765b;color:white;font-weight:900;font-size:15px;cursor:pointer;margin-top:9px}.secondary{padding:8px 11px;border:1px solid #cbd7c5;border-radius:10px;background:white;color:#315d46;font-weight:800;cursor:pointer}
+#tabs{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0}.section{display:none}.section.active{display:block}
+.item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #e3e5d8;font-size:13px}.item small{display:block;color:#718075}.item button{white-space:nowrap}
+#joystick{position:fixed;z-index:4;left:16px;bottom:85px;width:110px;height:110px;border-radius:50%;background:#fff8e988;border:2px solid #fff8e9;display:none;touch-action:none}
+#stick{position:absolute;width:44px;height:44px;border-radius:50%;background:#47765b;border:3px solid #fff8e9;left:31px;top:31px}
+#interact{position:fixed;z-index:4;right:17px;bottom:100px;border:0;border-radius:50%;width:60px;height:60px;background:#315d46;color:white;font-weight:900;display:none}
+@media(pointer:coarse){#joystick,#interact{display:block}#help{display:none}}
+@media(max-width:520px){#stats{gap:5px}#topbar{font-size:10px;padding:7px}#toolbar button{min-width:44px;font-size:10px;padding:7px 5px}.dialog{padding:15px}}
+</style>
+</head>
+<body>
+<canvas id="world"></canvas>
+<div id="topbar" class="panel"><span id="brand">🌿 EVERGROVE</span><span id="stats"><b id="clock">--:--</b><span id="islandName">Greenhaven</span><span>🪙 <b id="coins">100</b></span><span>⭐ Lv <b id="level">1</b></span></span><button id="menuBtn">☰</button></div>
+<div id="help" class="panel">WASD / arrows to move<br>Tap a plot to select it<br>Choose a tool below<br>E = interact / open menu</div>
+<div id="toolbar" class="panel">
+<button data-tool="select" class="active">👆 Select</button><button data-tool="hoe">⛏️ Hoe</button><button data-tool="seed">🌱 Plant</button><button data-tool="water">💧 Water</button><button data-tool="harvest">🧺 Pick</button><button data-tool="fish">🎣 Fish</button><button data-tool="hand">🤲 Hand</button>
+</div>
+<div id="joystick"><div id="stick"></div></div><button id="interact">E</button><div id="toast"></div>
+<div id="modal"><div class="dialog" id="dialog">
+<h1>Evergrove</h1><p><b>A little world of your own.</b><br>Choose a home island and begin a peaceful little life.</p>
+<div class="field"><label>Your name</label><input id="playerName" maxlength="16" value="Fern"></div>
+<div class="field"><label>Choose your island</label><div class="grid" id="islands">
+<button class="choice selected" data-island="green">🌳<br><b>Greenhaven</b><br><small>Meadows</small></button><button class="choice" data-island="shore">🏖️<br><b>Sunshore</b><br><small>Beach</small></button><button class="choice" data-island="grove">🌲<br><b>Maplewood</b><br><small>Woodland</small></button><button class="choice" data-island="frost">❄️<br><b>Frostfall</b><br><small>Snowfield</small></button><button class="choice" data-island="star">🌌<br><b>Starfall</b><br><small>Starlit isle</small></button></div></div>
+<div class="grid"><div class="field"><label>Skin tone</label><select id="skin"><option value="#efc39c">Light</option><option value="#c9875b">Warm</option><option value="#87543d">Deep</option><option value="#e0aa83">Peach</option></select></div><div class="field"><label>Hair</label><select id="hair"><option value="#4a342b">Chestnut</option><option value="#25252b">Midnight</option><option value="#b97843">Honey</option><option value="#9b718f">Mauve</option><option value="#d7d0bd">Silver</option></select></div><div class="field"><label>Outfit</label><select id="outfit"><option value="#6f9b78">Meadow green</option><option value="#7d91bb">Dusky blue</option><option value="#bd8c9c">Rose</option><option value="#d5a65f">Marigold</option><option value="#77717f">Lavender</option></select></div></div>
+<button class="primary" id="begin">Start my little world →</button><p class="muted">Single-player only. Your world and crops save on this device.</p>
+</div></div>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),canvas=$('world'),ctx=canvas.getContext('2d');
+const CW=17,CH=15,tw=64,th=32;
+const defs={turnip:{label:'Turnip',seed:5,sell:13,ms:45000,emoji:'🥕',xp:4},carrot:{label:'Carrot',seed:8,sell:20,ms:70000,emoji:'🥕',xp:6},tomato:{label:'Tomato',seed:12,sell:31,ms:105000,emoji:'🍅',xp:8},pumpkin:{label:'Pumpkin',seed:20,sell:58,ms:180000,emoji:'🎃',xp:12},berry:{label:'Berry',seed:15,sell:42,ms:135000,emoji:'🫐',xp:10}};
+const islandDefs={green:{name:'Greenhaven',grass:'#9bc58c',water:'#76b9bd',accent:'#668f58'},shore:{name:'Sunshore',grass:'#d9c58d',water:'#68b9cf',accent:'#83aa72'},grove:{name:'Maplewood',grass:'#9cba88',water:'#78aeb0',accent:'#9b785b'},frost:{name:'Frostfall',grass:'#d4e0d7',water:'#8cb8c8',accent:'#a9c2bd'},star:{name:'Starfall',grass:'#718b83',water:'#536f83',accent:'#81918a'}};
+const fresh=()=>({name:'Fern',island:'green',skin:'#efc39c',hair:'#4a342b',outfit:'#6f9b78',coins:100,xp:0,level:1,inventory:{turnip:5,carrot:3,tomato:0,pumpkin:0,berry:0,wood:5,stone:3,fish:0,herb:0},seeds:{turnip:5,carrot:3,tomato:0,pumpkin:0,berry:0},plots:{},animals:{chicken:1,cow:0},barnLevel:0,toolLevel:0,houseLevel:0,expansion:0,quests:{firstHarvest:false,earn100:false,fish5:false},crafted:0,day:1,lastSeen:Date.now(),pos:{x:8,y:7}});
+let s=fresh(),selectedIsland='green',tool='select',selected=null,keys={},joy={x:0,y:0},lastSave=Date.now(),toastTimer,menuTab='farm',started=false;
+try{const raw=localStorage.getItem('evergrove_complete_save');if(raw){const v=JSON.parse(raw);s={...fresh(),...v,inventory:{...fresh().inventory,...v.inventory},seeds:{...fresh().seeds,...v.seeds},plots:v.plots||{},pos:v.pos||{x:8,y:7}}}}catch(e){}
+function save(){s.lastSeen=Date.now();try{localStorage.setItem('evergrove_complete_save',JSON.stringify(s))}catch(e){}}
+function say(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.display='none',2300)}
+function resize(){canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}addEventListener('resize',resize);resize();
+function iso(x,y){return{x:(x-y)*tw/2,y:(x+y)*th/2}}
+function screen(x,y){const p=iso(x,y),scale=Math.min(innerWidth/900,innerHeight/690,1.15);return{x:innerWidth/2+p.x*scale,y:innerHeight/2-25+p.y*scale}}
+function fromScreen(px,py){const scale=Math.min(innerWidth/900,innerHeight/690,1.15),x=(px-innerWidth/2)/scale,y=(py-innerHeight/2+25)/scale;return{x:Math.round((x/(tw/2)+y/(th/2))/2),y:Math.round((y/(th/2)-x/(tw/2))/2)}}
+function plotKey(x,y){return x+','+y}
+function plot(x,y){return s.plots[plotKey(x,y)]}
+function ground(x,y){const c=islandDefs[s.island];const p=screen(x,y);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+tw*.48,p.y+th*.48);ctx.lineTo(p.x,p.y+th*.96);ctx.lineTo(p.x-tw*.48,p.y+th*.48);ctx.closePath();ctx.fillStyle=c.grass;ctx.fill();ctx.strokeStyle='#ffffff18';ctx.stroke()}
+function drawTree(x,y,i){const p=screen(x,y);ctx.fillStyle='#315d4640';ctx.beginPath();ctx.ellipse(p.x,p.y+15,17,7,0,0,7);ctx.fill();ctx.fillStyle='#79553a';ctx.fillRect(p.x-4,p.y-13,8,26);ctx.fillStyle=['#477c54','#568b5b','#668f58','#4e8057'][i%4];ctx.beginPath();ctx.arc(p.x,p.y-23,17+(i%3)*2,0,7);ctx.fill();ctx.fillStyle='#83aa6d';ctx.beginPath();ctx.arc(p.x-7,p.y-29,7,0,7);ctx.fill()}
+function drawHouse(){const p=screen(8,5);ctx.fillStyle='#45634a55';ctx.beginPath();ctx.ellipse(p.x,p.y+22,42,13,0,0,7);ctx.fill();ctx.fillStyle='#e9d7b6';ctx.fillRect(p.x-29,p.y-32,58,48);ctx.fillStyle='#9b6652';ctx.beginPath();ctx.moveTo(p.x-38,p.y-30);ctx.lineTo(p.x,p.y-63);ctx.lineTo(p.x+38,p.y-30);ctx.closePath();ctx.fill();ctx.fillStyle='#8a654b';ctx.fillRect(p.x-6,p.y-1,13,17);ctx.fillStyle='#9dcbd0';ctx.fillRect(p.x-22,p.y-19,11,11);ctx.fillRect(p.x+11,p.y-19,11,11)}
+function drawPlot(x,y,o){const p=screen(x,y);ctx.beginPath();ctx.moveTo(p.x,p.y+2);ctx.lineTo(p.x+26,p.y+15);ctx.lineTo(p.x,p.y+28);ctx.lineTo(p.x-26,p.y+15);ctx.closePath();ctx.fillStyle=o?'#805f43':'#b9a77e';ctx.fill();ctx.strokeStyle='#6e654d';ctx.stroke();if(o){ctx.strokeStyle='#a17d57';ctx.lineWidth=2;for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(p.x-16,p.y+15+i*4);ctx.lineTo(p.x+16,p.y+15+i*4);ctx.stroke()}ctx.lineWidth=1;if(o.crop){const d=defs[o.crop],elapsed=Date.now()-o.planted,stage=Math.min(3,Math.floor(elapsed/d.ms*3));ctx.fillStyle='#3f794b';if(stage===0){ctx.fillRect(p.x-2,p.y+3,4,8)}else{ctx.beginPath();ctx.ellipse(p.x,p.y+6,4+stage*2,4+stage*2,0,0,7);ctx.fill();ctx.fillStyle='#8fbd68';ctx.beginPath();ctx.arc(p.x-4,p.y+5,3+stage,0,7);ctx.fill()}if(elapsed>=d.ms){ctx.font='15px sans-serif';ctx.fillText('✨',p.x+11,p.y+1)}}}if(selected&&selected.x===x&&selected.y===y){ctx.strokeStyle='#fff5b6';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(p.x,p.y+1);ctx.lineTo(p.x+29,p.y+15);ctx.lineTo(p.x,p.y+30);ctx.lineTo(p.x-29,p.y+15);ctx.closePath();ctx.stroke();ctx.lineWidth=1}}
+function drawDecor(){const cfg=islandDefs[s.island];ctx.fillStyle=cfg.water;ctx.fillRect(0,0,innerWidth,innerHeight);for(let y=0;y<CH;y++)for(let x=0;x<CW;x++){const edge=x<1||y<1||x>CW-2||y>CH-2;const p=screen(x,y);if(edge){ctx.beginPath();ctx.arc(p.x,p.y,6,0,7);ctx.fillStyle='#ffffff20';ctx.fill() }else ground(x,y)}
+drawHouse();const trees=[[2,2],[13,2],[14,9],[2,11],[5,12],[12,12],[4,4],[11,3]];trees.forEach((a,i)=>drawTree(a[0],a[1],i));
+ctx.fillStyle='#cdbb91';for(let i=0;i<5;i++){const p=screen(8+i*.45,7+i*.35);ctx.beginPath();ctx.ellipse(p.x,p.y,12,5,0,0,7);ctx.fill()}
+}
+function drawWorld(){ctx.clearRect(0,0,innerWidth,innerHeight);drawDecor();for(let y=0;y<CH;y++)for(let x=0;x<CW;x++){const o=plot(x,y);if(o)drawPlot(x,y,o)}
+// chicken and cow
+let a=screen(11,6);ctx.font='21px sans-serif';ctx.fillText('🐔',a.x-9,a.y+2);if(s.animals.cow){a=screen(12,7);ctx.fillText('🐄',a.x-10,a.y+4)}
+// player
+const p=screen(s.pos.x,s.pos.y);ctx.fillStyle='#31513c55';ctx.beginPath();ctx.ellipse(p.x,p.y+14,12,5,0,0,7);ctx.fill();ctx.fillStyle=s.outfit;ctx.beginPath();ctx.ellipse(p.x,p.y,9,13,0,0,7);ctx.fill();ctx.fillStyle=s.skin;ctx.beginPath();ctx.arc(p.x,p.y-14,8,0,7);ctx.fill();ctx.fillStyle=s.hair;ctx.beginPath();ctx.arc(p.x,p.y-17,8,Math.PI,Math.PI*2);ctx.fill();ctx.fillStyle='#263b35';ctx.font='11px sans-serif';ctx.textAlign='center';ctx.fillText(s.name,p.x,p.y-28);ctx.textAlign='left';
+}
+function updateHUD(){$('coins').textContent=s.coins;$('level').textContent=s.level;$('islandName').textContent=islandDefs[s.island].name}
+function addXP(n){s.xp+=n;let need=s.level*35;if(s.xp>=need){s.xp-=need;s.level++;s.coins+=25;say('Level up! You reached level '+s.level+' and earned 25 coins.')}updateHUD()}
+function mature(o){return o&&o.crop&&Date.now()-o.planted>=defs[o.crop].ms}
+function applyTool(x,y){if(x<1||y<1||x>CW-2||y>CH-2)return;const k=plotKey(x,y);let o=plot(x,y);
+if(tool==='hoe'){if(o){say('This plot is already prepared.');return}s.plots[k]={tilled:true,watered:false};say('Soil prepared. Choose Plant to sow a seed.')}
+else if(tool==='seed'){if(!o||!o.tilled){say('Prepare the soil with your hoe first.');return}if(o.crop){say('This plot already has a crop.');return}openSeedMenu(x,y);return}
+else if(tool==='water'){if(!o||!o.crop){say('There is nothing to water here.');return}o.watered=true;o.planted-=Math.floor(defs[o.crop].ms*.12);say('Watered! Your crop will grow a little faster.')}
+else if(tool==='harvest'){if(!mature(o)){say(o&&o.crop?'Not ready yet. Give it a little more time.':'No crop to harvest.');return}const d=defs[o.crop];s.inventory[o.crop]=(s.inventory[o.crop]||0)+1;s.inventory.herb++;delete s.plots[k];addXP(d.xp);s.quests.firstHarvest=true;say('Harvested '+d.label+'! Added to your bag.')}
+else if(tool==='fish'){if(Math.hypot(x-15,y-7)<4){if(Math.random()<.72){s.inventory.fish++;s.fishCount=(s.fishCount||0)+1;if(s.fishCount>=5)s.quests.fish5=true;addXP(3);say('You caught a little fish! 🐟')}else say('The fish got away this time.')}else say('Try fishing near the water at the edge of your island.')}
+else if(tool==='hand'){if(x===11&&y===6){s.inventory.egg=(s.inventory.egg||0)+1;say('Collected a fresh egg! 🥚')}else if(x===12&&y===7&&s.animals.cow){s.inventory.milk=(s.inventory.milk||0)+1;say('Collected fresh milk! 🥛')}else{const gather=Math.random()<.5?'wood':'stone';s.inventory[gather]++;say('Found '+gather+' while exploring!')}}
+else{selected={x,y};say(o&&o.crop?defs[o.crop].label+(mature(o)?' — ready to harvest!':' — growing'):o?'Prepared soil':'A quiet patch of grass.')}
+save();updateHUD()}
+function openSeedMenu(x,y){const names=Object.keys(defs);let html='<h2>Choose seeds 🌱</h2><p class="muted">Seeds are used when planted. Each crop takes a different amount of time.</p>';names.forEach(n=>{const d=defs[n];html+=`<div class="item"><span>${d.emoji} <b>${d.label}</b><small>${Math.ceil(d.ms/1000)} sec to grow · sells for ${d.sell} coins</small></span><span>Seeds: ${s.seeds[n]||0}<br><button class="secondary" data-plant="${n}">Plant</button></span></div>`});html+='<button class="primary" id="closeSeed">Cancel</button>';showDialog(html);document.querySelectorAll('[data-plant]').forEach(b=>b.onclick=()=>{const n=b.dataset.plant;if(!s.seeds[n]){say('You are out of those seeds. Buy more in the Shop.');return}s.seeds[n]--;s.plots[plotKey(x,y)]={tilled:true,crop:n,planted:Date.now(),watered:false};closeDialog();say('Planted '+defs[n].label+' seeds.');save()});$('closeSeed').onclick=closeDialog}
+function showDialog(html){$('dialog').innerHTML=html;$('modal').style.display='flex'}function closeDialog(){$('modal').style.display='none'}
+function openMenu(tab='farm'){menuTab=tab;let html=`<h2>Evergrove journal 🌿</h2><div id="tabs">${[['farm','🌱 Farm'],['bag','🎒 Bag'],['shop','🛒 Shop'],['home','🏡 Home'],['quests','📜 Quests'],['settings','⚙️ Settings']].map(([k,t])=>`<button class="tab ${k===tab?'active':''}" data-tab="${k}">${t}</button>`).join('')}</div><div id="menuContent"></div><button class="primary" id="doneMenu">Back to my island</button>`;showDialog(html);document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>openMenu(b.dataset.tab));$('doneMenu').onclick=closeDialog;renderMenuContent(tab)}
+function renderMenuContent(tab){const c=$('menuContent');let html='';
+if(tab==='farm'){html=`<p>Your island is a peaceful little place to grow. Choose a tool at the bottom, then tap a tile.</p><div class="item"><span>🌱 Prepared plots</span><b>${Object.values(s.plots).filter(p=>p.tilled).length}</b></div><div class="item"><span>🌾 Growing crops</span><b>${Object.values(s.plots).filter(p=>p.crop&&!mature(p)).length}</b></div><div class="item"><span>✨ Ready to harvest</span><b>${Object.values(s.plots).filter(mature).length}</b></div><p class="muted">Crops continue growing while the game is closed. Watering gives a small growth boost.</p>`}
+if(tab==='bag'){html='<p>Everything you have gathered so far.</p><button class="secondary" id="sellAll">Sell all goods</button>';Object.entries(s.inventory).forEach(([k,v])=>{if(v)html+=`<div class="item"><span>${({wood:'🪵',stone:'🪨',fish:'🐟',herb:'🌿',egg:'🥚',milk:'🥛'}[k]||'📦')} ${k[0].toUpperCase()+k.slice(1)}</span><b>× ${v}</b></div>`});html+='<p class="muted">Harvest crops and gather materials to fill your bag.</p>'}
+if(tab==='shop'){html='<p>Spend Grove Coins on seeds and useful upgrades.</p>';Object.keys(defs).forEach(n=>{const d=defs[n];html+=`<div class="item"><span>${d.emoji} <b>${d.label} seeds</b><small>${d.seed} coins each · owned ${s.seeds[n]||0}</small></span><button class="secondary" data-buyseed="${n}">Buy 3 · ${d.seed*3}🪙</button></div>`});html+=`<div class="item"><span>🪓 Tool upgrade<small>Improves your farm toolkit</small></span><button class="secondary" id="toolUp">Upgrade · ${80+s.toolLevel*80}🪙</button></div><div class="item"><span>🐄 Buy a cow<small>Visit it daily to collect milk</small></span><button class="secondary" id="cowBuy">Buy · 120🪙</button></div>`}
+if(tab==='home'){html=`<p>Your farmhouse and island can grow along with you.</p><div class="item"><span>🏡 House expansion <small>Current level ${s.houseLevel}</small></span><button class="secondary" id="houseUp">Upgrade · ${100+s.houseLevel*100}🪙</button></div><div class="item"><span>🌳 Island expansion <small>Current level ${s.expansion}</small></span><button class="secondary" id="islandUp">Expand · ${150+s.expansion*150}🪙</button></div><div class="item"><span>🐔 Chickens</span><b>${s.animals.chicken}</b></div><div class="item"><span>🐄 Cows</span><b>${s.animals.cow}</b></div><p class="muted">Your island is single-player. No visitors, raids, or competitive play.</p>`}
+if(tab==='quests'){const q=[['firstHarvest','Harvest your first crop','Reward: 30 coins'],['earn100','Earn 100 coins from selling','Reward: 50 coins'],['fish5','Catch five fish','Reward: 40 coins']];html=q.map(([k,n,r])=>`<div class="item"><span>${s.quests[k]?'✅':'📜'} <b>${n}</b><small>${r}</small></span><b>${s.quests[k]?'Done':'In progress'}</b></div>`).join('')+`<p class="muted">Quests track your little milestones.</p>`}
+if(tab==='settings'){html=`<p><b>${s.name}</b> · ${islandDefs[s.island].name}</p><div class="item"><span>🕒 Local time</span><b>${new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</b></div><button class="secondary" id="saveNow">Save world now</button> <button class="secondary" id="resetWorld">Reset world</button><p class="muted">Save data is stored locally in this browser on this device. Clearing browser data may erase it.</p>`}
+c.innerHTML=html;
+document.querySelectorAll('[data-buyseed]').forEach(b=>b.onclick=()=>{let n=b.dataset.buyseed,cost=defs[n].seed*3;if(s.coins<cost){say('Not enough coins.');return}s.coins-=cost;s.seeds[n]=(s.seeds[n]||0)+3;updateHUD();save();renderMenuContent('shop');say('Bought 3 '+defs[n].label+' seeds.')});
+const bind=(id,fn)=>{const e=$(id);if(e)e.onclick=fn};
+bind('sellAll',()=>{sellAll();renderMenuContent('bag')});
+bind('toolUp',()=>purchase(80+s.toolLevel*80,()=>s.toolLevel++,'Tool upgraded!'));
+bind('cowBuy',()=>{if(s.animals.cow){say('You already have a cow.');return}purchase(120,()=>s.animals.cow=1,'A cow has joined your little farm!')});
+bind('houseUp',()=>purchase(100+s.houseLevel*100,()=>s.houseLevel++,'Your farmhouse is a little bigger now!'));
+bind('islandUp',()=>purchase(150+s.expansion*150,()=>s.expansion++,'Your island has more room to grow!'));
+bind('saveNow',()=>{save();say('Your world is saved.')});
+bind('resetWorld',()=>{if(confirm('Reset your entire Evergrove save on this device?')){localStorage.removeItem('evergrove_complete_save');location.reload()}});
+}
+function purchase(cost,fn,msg){if(s.coins<cost){say('Not enough Grove Coins.');return}s.coins-=cost;fn();updateHUD();save();renderMenuContent(menuTab);say(msg)}
+function sellAll(){let earned=0;Object.keys(defs).forEach(n=>{const amount=s.inventory[n]||0;earned+=amount*defs[n].sell;s.inventory[n]=0});earned+=(s.inventory.fish||0)*9+(s.inventory.egg||0)*7+(s.inventory.milk||0)*12;s.inventory.fish=s.inventory.egg=s.inventory.milk=0;if(!earned){say('Your bag has nothing to sell yet.');return}s.coins+=earned;if(earned>=100)s.quests.earn100=true;updateHUD();save();say('Sold your goods for '+earned+' Grove Coins!')}
+function interact(){openMenu('farm')}
+$('menuBtn').onclick=()=>openMenu('farm');$('interact').onclick=interact;
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('active',x===b));say(({select:'Select a tile.',hoe:'Hoe selected.',seed:'Plant selected.',water:'Water selected.',harvest:'Harvest selected.',fish:'Fishing selected.',hand:'Gathering selected.'})[tool])});
+let chosen='green';document.querySelectorAll('[data-island]').forEach(b=>b.onclick=()=>{chosen=b.dataset.island;document.querySelectorAll('[data-island]').forEach(x=>x.classList.toggle('selected',x===b))});
+$('begin').onclick=()=>{s.name=$('playerName').value.trim()||'Fern';s.island=chosen;s.skin=$('skin').value;s.hair=$('hair').value;s.outfit=$('outfit').value;started=true;updateHUD();save();$('dialog').innerHTML='<h2>Welcome to '+islandDefs[s.island].name+' 🌱</h2><p>Your island is a peaceful place to grow at your own pace.</p><p><b>1.</b> Choose ⛏️ Hoe and tap a grass tile to prepare soil.<br><b>2.</b> Choose 🌱 Plant and select a seed.<br><b>3.</b> Water your crop, then wait for it to mature.<br><b>4.</b> Harvest it and sell your goods from the Bag tab in the journal.</p><p class="muted">Move with WASD / arrow keys, or use the joystick on mobile. Tap the journal button or press E for your menu.</p><button class="primary" id="tutorialStart">Enter my island →</button>';$('modal').style.display='flex';$('tutorialStart').onclick=()=>{closeDialog();say('Welcome home, '+s.name+'! Your island is yours to explore.');};};
+function pointer(e){const r=canvas.getBoundingClientRect(),t=fromScreen(e.clientX-r.left,e.clientY-r.top);applyTool(t.x,t.y)}
+canvas.addEventListener('pointerdown',e=>{if($('modal').style.display!=='none')return;pointer(e)});
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e'&&started)interact()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const joyEl=$('joystick'),stick=$('stick');function joyMove(e){const r=joyEl.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),max=35,x=len>max?dx/len*max:dx,y=len>max?dy/len*max:dy;stick.style.left=(31+x)+'px';stick.style.top=(31+y)+'px';joy.x=x/max;joy.y=y/max}
+joyEl.addEventListener('pointerdown',e=>{joyEl.setPointerCapture(e.pointerId);joyMove(e)});joyEl.addEventListener('pointermove',e=>{if(e.buttons)joyMove(e)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>joyEl.addEventListener(ev,()=>{joy.x=joy.y=0;stick.style.left='31px';stick.style.top='31px'}));
+function tick(){if(started&&$('modal').style.display==='none'){let dx=0,dy=0;if(keys.a||keys.arrowleft)dx--;if(keys.d||keys.arrowright)dx++;if(keys.w||keys.arrowup)dy--;if(keys.s||keys.arrowdown)dy++;dx+=joy.x;dy+=joy.y;let l=Math.hypot(dx,dy)||1;s.pos.x=Math.max(1,Math.min(CW-2,s.pos.x+dx/l*.055));s.pos.y=Math.max(1,Math.min(CH-2,s.pos.y+dy/l*.055));}drawWorld();if(Date.now()-lastSave>10000){save();lastSave=Date.now()}requestAnimationFrame(tick)}
+function clock(){ $('clock').textContent=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}); }
+function offlineProgress(){const elapsed=Math.max(0,Date.now()-(s.lastSeen||Date.now()));if(elapsed>1000){const ready=Object.values(s.plots).filter(o=>mature(o)).length;if(ready)say('While you were away, '+ready+' crop(s) finished growing!');}}
+offlineProgress();clock();setInterval(clock,15000);updateHUD();tick();
+// Simple first-run welcome steps, shown once per saved world.
+if(localStorage.getItem('evergrove_tutorial_done')!=='yes'&&localStorage.getItem('evergrove_complete_save')){ $('dialog').innerHTML='<h2>Welcome back 🌱</h2><p>Your island is waiting. Hoe a patch of grass, plant a seed, water it, then harvest when it sparkles. Sell your harvest in the journal shop by using the Sell button below.</p><button class="primary" id="tutorialGo">Let’s go →</button>'; $('tutorialGo').onclick=()=>{localStorage.setItem('evergrove_tutorial_done','yes');closeDialog()}}
+})();
+</script>
+</body>
+</html>
